@@ -75,6 +75,10 @@ def enrich_shopper(row):
 # ── Load data ──────────────────────────────────────────────
 df = load_data()
 
+if df is not None:
+    df.columns = df.columns.str.strip().str.lower()
+    st.write("Columns loaded:", df.columns.tolist())  # DEBUG — remove after confirming
+
 if df is None:
     st.error("⚠️  `demo_shopper_profiles.csv` not found.")
     st.info(
@@ -99,7 +103,7 @@ with st.sidebar:
 
     # Build shopper labels (truncated ID + segment)
     shopper_labels = [
-        f"...{str(r['loyalty_card_key'])[-8:]}  ·  {r.get('segment','?')}"
+        f"...{str(r.get('loyalty_card_key', r.get('shopper_id', 'UNKNOWN')))[-8:]}  ·  {r.get('segment','?')}"
         for _, r in df.iterrows()
     ]
     selected_idx = st.selectbox(
@@ -152,7 +156,7 @@ ui = enrich_shopper(shopper)
 # ── Page header ─────────────────────────────────────────────
 hc1, hc2 = st.columns([4, 1])
 with hc1:
-    masked_id = f"...{str(shopper['loyalty_card_key'])[-8:]}"
+    masked_id = f"...{str(shopper.get('loyalty_card_key', shopper.get('shopper_id', 'UNKNOWN')))[-8:]}"
     st.markdown(
         f"## 👋 Welcome back, Shopper `{masked_id}`\n"
         f"**Segment:** {shopper.get('segment','N/A')} &nbsp;·&nbsp; "
@@ -372,10 +376,11 @@ with st.expander("🔍 Business Intelligence Panel — Jury View", expanded=Fals
 
     st.markdown("---")
     st.markdown("**Segment Distribution in Demo Dataset**")
+    _id_col = "loyalty_card_key" if "loyalty_card_key" in df.columns else ("shopper_id" if "shopper_id" in df.columns else df.columns[0])
     summary = (
         df.groupby("segment")
         .agg(
-            Shoppers       = ("loyalty_card_key",           "count"),
+            Shoppers       = (_id_col,                      "count"),
             Avg_Spend      = ("total_spend",                "mean"),
             Avg_Freq       = ("frequency_per_month",        "mean"),
             Pct_Reward     = ("reward_eligible",            "mean"),
